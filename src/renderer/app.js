@@ -859,7 +859,8 @@ function wireEvents() {
     await Promise.all([loadSystemStatus(), loadDefenderThreats(), loadGuardStatus(), loadQuarantine(), loadSettings(), loadHistory()]);
     showToast('Status sistem diperbarui.');
   });
-  document.getElementById('btnTopQuickScan').addEventListener('click', () => startScan('quick'));
+  const btnTopQuickScan = document.getElementById('btnTopQuickScan');
+  if (btnTopQuickScan) btnTopQuickScan.addEventListener('click', () => startScan('quick'));
   document.getElementById('btnHeroQuickScan').addEventListener('click', () => startScan('quick'));
   document.getElementById('btnHeroAudit').addEventListener('click', () => { switchView('audit'); runAudit(); });
   document.getElementById('btnViewAllHistory').addEventListener('click', () => switchView('settings'));
