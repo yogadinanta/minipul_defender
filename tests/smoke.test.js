@@ -13,6 +13,7 @@ const systemStatus = require('../src/main/services/systemStatus');
 const trojanAudit = require('../src/main/services/trojanAudit');
 const autoProtect = require('../src/main/services/autoProtect');
 const storage = require('../src/main/services/storage');
+const { runPowerShell } = require('../src/main/services/psRunner');
 
 function sha256(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');
@@ -162,7 +163,15 @@ async function main() {
     assert(Array.isArray(audit.startup), 'audit.startup must be array');
     assert(Array.isArray(audit.tasks), 'audit.tasks must be array');
     assert(Array.isArray(audit.processes), 'audit.processes must be array');
-    console.log('  [PASS] trojanAudit schema OK (total suspicious:', audit.summary.totalSuspicious, ')');
+    const hasPlaceholderEx = audit.exclusions.some((ex) => /must be an administrator|^n\/a:/i.test(String(ex.value || '')));
+    assert.strictEqual(hasPlaceholderEx, false, 'audit.exclusions must not contain N/A admin placeholder rows');
+    console.log('  [PASS] trojanAudit schema & exclusion filter OK (total suspicious:', audit.summary.totalSuspicious, ')');
+
+    // 12. PowerShell error sanitizer check (must never dump raw command line)
+    const psFail = await runPowerShell('exit 1', { timeoutMs: 5000 });
+    assert.strictEqual(psFail.ok, false, 'runPowerShell exit 1 must report ok=false');
+    assert(!psFail.stderr.startsWith('Command failed: powershell.exe'), `Raw command dump leaked: ${psFail.stderr}`);
+    console.log('  [PASS] psRunner error sanitization OK:', psFail.stderr);
 
     console.log('ALL SMOKE TESTS PASSED');
   } finally {

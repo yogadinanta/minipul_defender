@@ -74,7 +74,12 @@ function scoreCommandOrPath(name, command, exePath) {
   };
 }
 
-async function auditDefenderExclusions() {
+function isAdminPlaceholderExclusion(value) {
+  const s = String(value || '').trim();
+  return /^n\/a:/i.test(s) || /must be an administrator to view/i.test(s);
+}
+
+async function auditDefenderExclusionsDetailed() {
   const script = `
     $items = @()
     $seen = @{}
@@ -115,17 +120,29 @@ async function auditDefenderExclusions() {
   `;
 
   const res = await runPowerShellJson(script, { timeoutMs: 12000 });
-  return toArray(res.data).map((item) => {
+  let requiresAdmin = false;
+  const items = [];
+  for (const item of toArray(res.data)) {
+    if (isAdminPlaceholderExclusion(item.value)) {
+      requiresAdmin = true;
+      continue;
+    }
     const score = scoreExclusion(item.category, item.value);
-    return {
+    items.push({
       category: item.category,
       value: item.value,
       source: item.source,
       suspicious: score.suspicious,
       severity: score.severity,
       reason: score.reason
-    };
-  });
+    });
+  }
+  return { items, requiresAdmin };
+}
+
+async function auditDefenderExclusions() {
+  const { items } = await auditDefenderExclusionsDetailed();
+  return items;
 }
 
 async function removeDefenderExclusion(category, value) {
@@ -156,7 +173,7 @@ async function removeDefenderExclusion(category, value) {
       }
     }
 
-    if ($removed) { Write-Output 'REMOVED' } else { if (-not $errMsg) { $errMsg = 'Gagal menghapus exclusion. Jalankan sebagai Administrator.' }; Write-Error $errMsg; exit 1 }
+    if ($removed) { Write-Output 'REMOVED' } else { if (-not $errMsg) { $errMsg = 'Gagal menghapus exclusion. Jalankan sebagai Administrator.' }; [Console]::Error.WriteLine($errMsg); exit 1 }
   `;
 
   const res = await runPowerShell(script, {
@@ -263,7 +280,7 @@ async function removeStartupItem(item) {
       }
       Write-Output 'REMOVED'
     } catch {
-      Write-Error $_.Exception.Message
+      [Console]::Error.WriteLine($_.Exception.Message)
       exit 1
     }
   `;
@@ -336,7 +353,7 @@ async function manageScheduledTask(taskPath, taskName, action) {
       }
       Write-Output 'OK'
     } catch {
-      Write-Error $_.Exception.Message
+      [Console]::Error.WriteLine($_.Exception.Message)
       exit 1
     }
   `;
@@ -408,7 +425,7 @@ async function terminateProcess(pid) {
     return { ok: false, error: 'PID proses tidak valid atau proses sistem dilindungi.' };
   }
   const res = await runPowerShell(
-    'try { Stop-Process -Id ([int]$env:MP_KILL_PID) -Force -ErrorAction Stop; Write-Output "KILLED" } catch { Write-Error $_.Exception.Message; exit 1 }',
+    'try { Stop-Process -Id ([int]$env:MP_KILL_PID) -Force -ErrorAction Stop; Write-Output "KILLED" } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }',
     { env: { MP_KILL_PID: String(numericPid) }, timeoutMs: 10000 }
   );
 
@@ -423,12 +440,14 @@ async function terminateProcess(pid) {
 }
 
 async function runFullAudit() {
-  const [exclusions, startup, tasks, processes] = await Promise.all([
-    auditDefenderExclusions(),
+  const [exResult, startup, tasks, processes] = await Promise.all([
+    auditDefenderExclusionsDetailed(),
     auditStartupItems(),
     auditScheduledTasks(),
     auditSuspiciousProcesses()
   ]);
+  const exclusions = exResult.items;
+  const exclusionsRequireAdmin = exResult.requiresAdmin;
 
   const sortSuspiciousFirst = (a, b) => {
     if (a.suspicious !== b.suspicious) return a.suspicious ? -1 : 1;
@@ -459,6 +478,7 @@ async function runFullAudit() {
 
   return {
     auditedAt: new Date().toISOString(),
+    exclusionsRequireAdmin,
     summary,
     exclusions,
     startup,
@@ -469,6 +489,7 @@ async function runFullAudit() {
 
 module.exports = {
   auditDefenderExclusions,
+  auditDefenderExclusionsDetailed,
   removeDefenderExclusion,
   auditStartupItems,
   removeStartupItem,

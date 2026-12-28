@@ -103,7 +103,7 @@ async function updateSignatures() {
   }
 
   const res = await runPowerShell(
-    'try { Update-MpSignature -ErrorAction Stop; Write-Output "UPDATED" } catch { Write-Error $_.Exception.Message; exit 1 }',
+    'try { Update-MpSignature -ErrorAction Stop; Write-Output "UPDATED" } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }',
     { timeoutMs: 120000 }
   );
 
@@ -184,7 +184,7 @@ async function remediateDefenderThreats() {
   }
 
   const res = await runPowerShell(
-    'try { Remove-MpThreat -ErrorAction Stop; Write-Output "REMOVED" } catch { Write-Error $_.Exception.Message; exit 1 }',
+    'try { Remove-MpThreat -ErrorAction Stop; Write-Output "REMOVED" } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }',
     { timeoutMs: 60000 }
   );
 

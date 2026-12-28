@@ -207,7 +207,7 @@ async function relaunchAsAdmin(app) {
       Start-Process -FilePath $exe -ArgumentList $argLine -WorkingDirectory $cwd -Verb RunAs -ErrorAction Stop | Out-Null
       Write-Output 'OK'
     } catch {
-      Write-Error $_.Exception.Message
+      [Console]::Error.WriteLine($_.Exception.Message)
       exit 1
     }
   `;

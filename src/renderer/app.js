@@ -537,7 +537,11 @@ function renderAudit() {
   const items = onlySuspicious ? rawList.filter((i) => i.suspicious) : rawList;
 
   if (!items.length) {
-    container.innerHTML = `<div class="empty-state">${onlySuspicious ? 'Bagus! Tidak ada item mencurigakan pada kategori ini.' : 'Tidak ada item ditemukan.'}</div>`;
+    if (state.auditTab === 'exclusions' && data.exclusionsRequireAdmin) {
+      container.innerHTML = '<div class="empty-state">Hak Administrator diperlukan untuk melihat dan mengelola daftar Exclusion Windows Defender. Klik <strong>Jalankan sebagai Admin</strong> di pojok kiri bawah.</div>';
+    } else {
+      container.innerHTML = `<div class="empty-state">${onlySuspicious ? 'Bagus! Tidak ada item mencurigakan pada kategori ini.' : 'Tidak ada item ditemukan.'}</div>`;
+    }
     updateNavBadges();
     return;
   }

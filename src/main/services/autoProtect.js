@@ -481,7 +481,7 @@ class AutoProtect {
       const sys = await systemStatus.getSystemStatus();
       if (sys.defender.isActive && !sys.defender.realTimeProtectionEnabled && sys.isAdmin) {
         const enableRes = await runPowerShell(
-          'try { Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction Stop; Write-Output "RESTORED" } catch { Write-Error $_.Exception.Message; exit 1 }',
+          'try { Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction Stop; Write-Output "RESTORED" } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }',
           { timeoutMs: 12000 }
         );
         if (enableRes.ok && enableRes.stdout.includes('RESTORED')) {

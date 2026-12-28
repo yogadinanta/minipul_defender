@@ -3,6 +3,31 @@
 const { execFile } = require('child_process');
 
 /**
+ * Membersihkan stderr PowerShell agar tidak pernah menampilkan
+ * dump command-line mentah (`Command failed: powershell.exe ...`)
+ * atau XML CLIXML ke tampilan pengguna.
+ */
+function cleanStderr(rawStderr, error) {
+  let text = String(rawStderr || '').trim();
+  if (text) {
+    // Hapus blok CLIXML jika PowerShell menyertakannya
+    text = text.replace(/#< CLIXML[\s\S]*$/i, '').trim();
+    const lines = text
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith('At line:') && !l.startsWith('+') && !l.startsWith('CategoryInfo') && !l.startsWith('FullyQualifiedErrorId'));
+    const compact = lines.join(' ').trim();
+    if (compact) {
+      return compact.length > 260 ? `${compact.slice(0, 257)}...` : compact;
+    }
+  }
+  if (error && error.killed) {
+    return 'Waktu tunggu perintah sistem habis (timeout).';
+  }
+  return 'Perintah sistem gagal dijalankan (pastikan aplikasi berjalan sebagai Administrator).';
+}
+
+/**
  * Menjalankan perintah PowerShell secara aman tanpa interpolasi path langsung ke string perintah.
  * Semua input dinamis harus dikirim lewat `options.env`.
  */
@@ -26,7 +51,7 @@ function runPowerShell(command, options = {}) {
           resolve({
             ok: false,
             stdout: (stdout || '').trim(),
-            stderr: (stderr || error.message || '').trim(),
+            stderr: cleanStderr(stderr, error),
             code: typeof error.code === 'number' ? error.code : 1,
             timedOut: Boolean(error.killed)
           });
@@ -35,7 +60,7 @@ function runPowerShell(command, options = {}) {
         resolve({
           ok: true,
           stdout: (stdout || '').trim(),
-          stderr: (stderr || '').trim(),
+          stderr: cleanStderr(stderr, null) === 'Perintah sistem gagal dijalankan (pastikan aplikasi berjalan sebagai Administrator).' ? '' : cleanStderr(stderr, null),
           code: 0,
           timedOut: false
         });
@@ -73,6 +98,7 @@ function toArray(value) {
 }
 
 module.exports = {
+  cleanStderr,
   runPowerShell,
   runPowerShellJson,
   toArray

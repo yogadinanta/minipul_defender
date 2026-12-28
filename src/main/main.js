@@ -191,11 +191,14 @@ function registerIpcHandlers() {
       app.isQuiting = true;
       autoProtect.stopScheduler();
       folderGuard.stop();
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.hide();
+      }
       if (tray) {
         try { tray.destroy(); } catch {}
         tray = null;
       }
-      setTimeout(() => app.exit(0), 150);
+      setTimeout(() => app.exit(0), 500);
     } else {
       // Ambil kembali lock bila pengguna membatalkan dialog UAC
       app.requestSingleInstanceLock();

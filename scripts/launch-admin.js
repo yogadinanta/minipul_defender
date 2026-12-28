@@ -21,7 +21,7 @@ const script = `
     Start-Process -FilePath $env:MP_ELEVATE_EXE -ArgumentList $env:MP_ELEVATE_ARGS -WorkingDirectory $env:MP_ELEVATE_CWD -Verb RunAs -ErrorAction Stop | Out-Null
     Write-Output 'OK'
   } catch {
-    Write-Error $_.Exception.Message
+    [Console]::Error.WriteLine($_.Exception.Message)
     exit 1
   }
 `;
