@@ -378,9 +378,11 @@ class AutoProtect {
         detail: `${threats.length} temuan diproses secara otomatis.`
       });
 
-      const localThreats = threats.filter((t) => t.source !== 'Windows Defender');
+      const cleanableThreats = threats.filter(
+        (t) => t.source !== 'Windows Defender' || (t.fileExistsOnDisk && t.filePath)
+      );
       const seenFolders = new Set();
-      for (const threat of localThreats) {
+      for (const threat of cleanableThreats) {
         // Lewati jika folder induknya sudah dihapus pada iterasi sebelumnya
         const parentNorm = normWin(path.dirname(threat.filePath || ''));
         if (seenFolders.has(parentNorm)) continue;

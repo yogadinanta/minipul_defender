@@ -1,8 +1,31 @@
 'use strict';
 
+const fs = require('fs');
 const { execFile } = require('child_process');
 const { runPowerShell, runPowerShellJson, toArray } = require('./psRunner');
 const { findMpCmdRun, getSystemStatus } = require('./systemStatus');
+
+function extractResourceFilePaths(resources) {
+  const paths = [];
+  const seen = new Set();
+  for (const raw of toArray(resources)) {
+    const str = String(raw || '').trim();
+    if (!str) continue;
+    let filePath = null;
+    if (/^file:_\s*/i.test(str)) {
+      filePath = str.replace(/^file:_\s*/i, '').trim();
+    } else if (/^containerfile:_\s*/i.test(str)) {
+      filePath = str.replace(/^containerfile:_\s*/i, '').split('->')[0].trim();
+    }
+    if (!filePath) continue;
+    const key = filePath.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      paths.push(filePath);
+    }
+  }
+  return paths;
+}
 
 function mapSeverity(sevId) {
   switch (Number(sevId)) {
@@ -63,13 +86,45 @@ async function getDefenderThreats() {
   `;
 
   const res = await runPowerShellJson(script, { timeoutMs: 20000 });
-  const threats = toArray(res.data).map((item) => ({
-    ...item,
-    severity: mapSeverity(item.severityId),
-    source: 'Windows Defender'
-  }));
+  const dedupMap = new Map();
 
-  return { ok: true, available: true, threats };
+  for (const item of toArray(res.data)) {
+    const filePaths = extractResourceFilePaths(item.resources);
+    const existingFiles = filePaths.filter((p) => {
+      try {
+        return fs.existsSync(p);
+      } catch {
+        return false;
+      }
+    });
+    const fileExistsOnDisk = existingFiles.length > 0;
+    const stillActive = Boolean(item.isActive) || fileExistsOnDisk;
+    const primaryResource = String((item.resources && item.resources[0]) || filePaths[0] || '').trim().toLowerCase();
+    const dedupKey = `${item.threatId}|${primaryResource}|${stillActive}`;
+
+    const enriched = {
+      ...item,
+      severity: mapSeverity(item.severityId),
+      source: 'Windows Defender',
+      filePaths,
+      existingFiles,
+      fileExistsOnDisk,
+      stillActive
+    };
+
+    const prev = dedupMap.get(dedupKey);
+    if (!prev || String(enriched.initialDetectionTime || '').localeCompare(String(prev.initialDetectionTime || '')) > 0) {
+      dedupMap.set(dedupKey, enriched);
+    }
+  }
+
+  const threats = Array.from(dedupMap.values()).sort((a, b) => {
+    if (a.stillActive !== b.stillActive) return a.stillActive ? -1 : 1;
+    return String(b.initialDetectionTime || '').localeCompare(String(a.initialDetectionTime || ''));
+  });
+  const activeCount = threats.filter((t) => t.stillActive).length;
+
+  return { ok: true, available: true, threats, activeCount };
 }
 
 function runMpCmd(mpPath, args, timeoutMs = 120000) {
@@ -195,6 +250,7 @@ async function remediateDefenderThreats() {
 }
 
 module.exports = {
+  extractResourceFilePaths,
   isDefenderAvailable,
   getDefenderThreats,
   updateSignatures,

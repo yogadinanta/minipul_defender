@@ -499,7 +499,10 @@ class MinipulScanner {
 
         const defThreats = defenderResult.threats || [];
         for (const dt of defThreats) {
-          const primaryPath = (dt.resources && dt.resources[0]) ? dt.resources[0] : '';
+          // Lewati riwayat lama Windows Defender yang sudah dibersihkan dan filenya tidak ada di disk
+          if (!dt.stillActive) continue;
+          const cleanFilePath = (dt.existingFiles && dt.existingFiles[0]) || (dt.filePaths && dt.filePaths[0]) || '';
+          const primaryPath = cleanFilePath || (dt.resources && dt.resources[0]) || '';
           threats.push({
             id: `def-${dt.threatId}-${crypto.randomBytes(3).toString('hex')}`,
             threatId: dt.threatId,
@@ -507,12 +510,14 @@ class MinipulScanner {
             fileName: primaryPath ? path.basename(primaryPath.replace(/^file:_\s*/i, '')) : dt.threatName,
             threatName: dt.threatName,
             severity: dt.severity || 'Tinggi',
-            category: dt.isActive ? 'Ancaman Aktif Defender' : 'Riwayat Defender',
-            reason: dt.isActive
-              ? 'Ancaman aktif terdeteksi oleh Windows Defender. Segera jalankan tindakan pembersihan.'
-              : 'Deteksi tercatat di Windows Defender.',
+            category: 'Ancaman Aktif Defender',
+            reason: dt.fileExistsOnDisk
+              ? 'File ancaman masih ada di disk dan terdeteksi Windows Defender.'
+              : 'Ancaman aktif terdeteksi oleh Windows Defender. Segera jalankan tindakan pembersihan.',
             source: 'Windows Defender',
-            isActive: Boolean(dt.isActive),
+            isActive: true,
+            stillActive: true,
+            fileExistsOnDisk: Boolean(dt.fileExistsOnDisk),
             detectedAt: dt.initialDetectionTime || new Date().toISOString()
           });
         }

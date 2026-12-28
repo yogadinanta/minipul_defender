@@ -14,6 +14,7 @@ const trojanAudit = require('../src/main/services/trojanAudit');
 const autoProtect = require('../src/main/services/autoProtect');
 const storage = require('../src/main/services/storage');
 const { runPowerShell } = require('../src/main/services/psRunner');
+const { extractResourceFilePaths } = require('../src/main/services/defenderEngine');
 
 function sha256(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');
@@ -172,6 +173,18 @@ async function main() {
     assert.strictEqual(psFail.ok, false, 'runPowerShell exit 1 must report ok=false');
     assert(!psFail.stderr.startsWith('Command failed: powershell.exe'), `Raw command dump leaked: ${psFail.stderr}`);
     console.log('  [PASS] psRunner error sanitization OK:', psFail.stderr);
+
+    // 13. Defender resource path parser check
+    const parsedPaths = extractResourceFilePaths([
+      'file:_C:\\Users\\Test\\AppData\\Local\\Temp\\abc.zip',
+      'containerfile:_C:\\Users\\Test\\Downloads\\pack.rar->inner/crack.exe',
+      'behavior:_process: C:\\Windows\\System32\\msiexec.exe, pid:10644:12345'
+    ]);
+    assert.deepStrictEqual(parsedPaths, [
+      'C:\\Users\\Test\\AppData\\Local\\Temp\\abc.zip',
+      'C:\\Users\\Test\\Downloads\\pack.rar'
+    ], `Unexpected parsed resource paths: ${JSON.stringify(parsedPaths)}`);
+    console.log('  [PASS] defenderEngine resource parser OK');
 
     console.log('ALL SMOKE TESTS PASSED');
   } finally {

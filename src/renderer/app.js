@@ -134,7 +134,8 @@ function switchView(viewName) {
 }
 
 function updateNavBadges() {
-  const threatCount = state.scanResults.length + state.defenderThreats.filter((t) => t.isActive).length;
+  const activeDefCount = state.defenderThreats.filter((t) => (t.stillActive !== undefined ? t.stillActive : t.isActive)).length;
+  const threatCount = state.scanResults.length + activeDefCount;
   const scanBadge = document.getElementById('navScanBadge');
   scanBadge.textContent = threatCount;
   scanBadge.classList.toggle('hidden', threatCount === 0);
@@ -180,7 +181,7 @@ function renderHeroAndStatus() {
   document.getElementById('osBadge').textContent = `Windows ${sys.osInfo.release} (${sys.osInfo.arch})`;
 
   // Hero Banner
-  const activeDefThreats = state.defenderThreats.filter((t) => t.isActive).length;
+  const activeDefThreats = state.defenderThreats.filter((t) => (t.stillActive !== undefined ? t.stillActive : t.isActive)).length;
   const totalActiveThreats = state.scanResults.length + activeDefThreats;
   const banner = document.getElementById('heroBanner');
   const heroTitle = document.getElementById('heroTitle');
@@ -427,28 +428,45 @@ function renderDefenderThreats(payload) {
   }
 
   state.defenderThreats = payload.threats || [];
-  const activeCount = state.defenderThreats.filter((t) => t.isActive).length;
+  const activeItems = state.defenderThreats.filter((t) => (t.stillActive !== undefined ? t.stillActive : t.isActive));
+  const historicalItems = state.defenderThreats.filter((t) => !(t.stillActive !== undefined ? t.stillActive : t.isActive));
+  const activeCount = activeItems.length;
   btnRem.classList.toggle('hidden', activeCount === 0);
-  subEl.textContent = activeCount > 0
-    ? `${activeCount} ancaman aktif perlu tindakan pembersihan Windows Defender.`
-    : 'Tidak ada ancaman aktif yang dilaporkan Windows Defender.';
+
+  if (activeCount > 0) {
+    subEl.textContent = `${activeCount} ancaman aktif perlu tindakan pembersihan Windows Defender.`;
+  } else if (historicalItems.length > 0) {
+    subEl.textContent = `Tidak ada ancaman aktif. ${historicalItems.length} catatan di bawah adalah riwayat lama yang filenya sudah terhapus/dikarantina.`;
+  } else {
+    subEl.textContent = 'Tidak ada ancaman aktif yang dilaporkan Windows Defender.';
+  }
 
   if (!state.defenderThreats.length) {
     listEl.innerHTML = '<div class="empty-inline">Bersih — tidak ada ancaman aktif tercatat di Windows Defender.</div>';
   } else {
-    listEl.innerHTML = state.defenderThreats.map((t) => `
-      <div class="threat-item ${severityClass(t.severity)}">
-        <div class="threat-info">
-          <div class="threat-head">
-            <span class="badge ${severityClass(t.severity)}">${esc(t.severity)}</span>
-            <span class="threat-name">${esc(t.threatName)}</span>
-            <span class="badge ${t.isActive ? 'kritis' : 'aman'}">${t.isActive ? 'Aktif' : 'Ditangani'}</span>
+    listEl.innerHTML = state.defenderThreats.map((t) => {
+      const isReallyActive = t.stillActive !== undefined ? Boolean(t.stillActive) : Boolean(t.isActive);
+      const sevBadgeClass = isReallyActive ? severityClass(t.severity) : 'rendah';
+      const statusBadgeClass = isReallyActive ? 'kritis' : 'aman';
+      const statusLabel = isReallyActive ? 'Aktif' : 'Sudah Dibersihkan';
+      const pathText = (t.existingFiles && t.existingFiles[0]) || (t.filePaths && t.filePaths[0]) || (t.resources || []).join(' | ') || '-';
+      const noteText = isReallyActive
+        ? `Terdeteksi: ${formatDate(t.initialDetectionTime)}${t.fileExistsOnDisk ? ' • File masih ada di disk' : ''}`
+        : `Riwayat lama Windows Defender (${formatDate(t.initialDetectionTime)}) — file sudah tidak ada di disk.`;
+      return `
+        <div class="threat-item">
+          <div class="threat-info">
+            <div class="threat-head">
+              <span class="badge ${sevBadgeClass}">${esc(t.severity)}</span>
+              <span class="threat-name">${esc(t.threatName)}</span>
+              <span class="badge ${statusBadgeClass}">${statusLabel}</span>
+            </div>
+            <div class="threat-path">${esc(pathText)}</div>
+            <div class="threat-reason">${esc(noteText)}</div>
           </div>
-          <div class="threat-path">${esc((t.resources || []).join(' | ') || '-')}</div>
-          <div class="threat-reason">Terdeteksi: ${esc(formatDate(t.initialDetectionTime))}</div>
         </div>
-      </div>
-    `).join('');
+      `;
+    }).join('');
   }
 
   updateNavBadges();
@@ -1135,6 +1153,8 @@ function wireEvents() {
 
   window.minipul.onAutoProtectComplete(async (summary) => {
     if (summary && summary.ok) {
+      state.scanResults = [];
+      renderScanResults();
       renderAutoSecureSummary(summary);
     }
     await Promise.all([loadSystemStatus(), loadDefenderThreats(), loadGuardStatus(), loadQuarantine(), loadSettings(), loadHistory()]);
