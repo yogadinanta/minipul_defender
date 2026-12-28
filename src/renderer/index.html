@@ -39,7 +39,7 @@
 
         <button class="nav-item" data-view="guard">
           <svg viewBox="0 0 24 24" class="nav-icon"><path d="M4 7.5A2 2 0 016 5.5h4.2l1.8 2H18a2 2 0 012 2V17a2 2 0 01-2 2H6a2 2 0 01-2-2V7.5z" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/><circle cx="12" cy="13.2" r="2" fill="none" stroke="currentColor" stroke-width="1.65"/></svg>
-          <span>Folder Guard</span>
+          <span>Proteksi Otomatis</span>
           <span class="nav-dot active" id="navGuardDot"></span>
         </button>
 
@@ -95,32 +95,47 @@
               <p id="heroDesc">Menghubungkan ke Windows Security Center dan Minipul Engine.</p>
             </div>
             <div class="hero-actions">
-              <button class="btn btn-primary" id="btnHeroQuickScan">Scan Cepat</button>
-              <button class="btn btn-secondary" id="btnHeroAudit">Audit Trojan</button>
+              <button class="btn btn-primary" id="btnHeroAutoSecure">Amankan Otomatis</button>
+              <button class="btn btn-secondary" id="btnHeroQuickScan">Scan Cepat</button>
             </div>
+          </div>
+
+          <!-- Auto-Secure Progress & Report Card -->
+          <div class="card auto-secure-card hidden" id="autoSecureCard">
+            <div class="card-header">
+              <div>
+                <h3 id="autoSecureTitle">Mengamankan laptop secara otomatis...</h3>
+                <p class="card-sub" id="autoSecureDetail">Menyiapkan pembersihan menyeluruh.</p>
+              </div>
+              <button class="btn btn-ghost btn-xs hidden" id="btnCloseAutoSecure">Tutup</button>
+            </div>
+            <div class="progress-track" id="autoSecureProgressWrap">
+              <div class="progress-bar" id="autoSecureProgressBar" style="width: 10%;"></div>
+            </div>
+            <div class="auto-secure-summary hidden" id="autoSecureSummary"></div>
           </div>
 
           <!-- Unified Metric Strip -->
           <div class="metric-strip">
             <div class="metric-cell">
-              <div class="metric-label">Ancaman</div>
+              <div class="metric-label">Dibasmi Otomatis</div>
+              <div class="metric-value" id="metricAutoCleaned">0</div>
+              <div class="metric-note">Total file & folder</div>
+            </div>
+            <div class="metric-cell">
+              <div class="metric-label">Ancaman Aktif</div>
               <div class="metric-value" id="metricThreats">0</div>
               <div class="metric-note" id="metricThreatsNote">Sesi saat ini</div>
             </div>
             <div class="metric-cell">
-              <div class="metric-label">Karantina</div>
-              <div class="metric-value" id="metricQuarantine">0</div>
-              <div class="metric-note">AES-256-GCM</div>
-            </div>
-            <div class="metric-cell">
-              <div class="metric-label">Folder Guard</div>
-              <div class="metric-value small" id="metricGuard">Aktif</div>
+              <div class="metric-label">Mode Otomatis</div>
+              <div class="metric-value small" id="metricGuard">Aktif (Hapus)</div>
               <div class="metric-note" id="metricGuardNote">Memantau folder rawan</div>
             </div>
             <div class="metric-cell">
               <div class="metric-label">Scan Terakhir</div>
               <div class="metric-value small" id="metricLastScan">Belum pernah</div>
-              <div class="metric-note" id="metricLastScanNote">Klik Scan Cepat</div>
+              <div class="metric-note" id="metricLastScanNote">Klik Amankan Otomatis</div>
             </div>
           </div>
 
@@ -303,7 +318,7 @@
           <div class="grid-2">
             <div class="card">
               <div class="card-header">
-                <h3>Proteksi Real-Time</h3>
+                <h3>Proteksi Otomatis Real-Time</h3>
                 <span class="badge safe" id="guardStateBadge">Aktif</span>
               </div>
 
@@ -321,24 +336,59 @@
 
                 <div class="toggle-row">
                   <div>
-                    <div class="toggle-title">Auto-Karantina Kritis</div>
-                    <div class="toggle-desc">Isolasi otomatis ancaman level <strong>Kritis</strong> ke karantina terenkripsi.</div>
+                    <div class="toggle-title">Auto-Bersihkan Ancaman</div>
+                    <div class="toggle-desc">Langsung bersihkan ancaman saat terdeteksi tanpa perlu klik manual.</div>
                   </div>
                   <label class="switch">
-                    <input type="checkbox" id="tglAutoQuarantine" />
+                    <input type="checkbox" id="tglAutoCleanEnabled" />
                     <span class="slider"></span>
                   </label>
                 </div>
 
                 <div class="toggle-row">
                   <div>
-                    <div class="toggle-title">Auto-Scan Flashdisk / USB</div>
-                    <div class="toggle-desc">Periksa autorun.inf dan file eksekusi saat USB baru terhubung.</div>
+                    <div class="toggle-title">Tindakan Otomatis</div>
+                    <div class="toggle-desc">Pilih hapus permanen atau isolasi ke karantina terenkripsi.</div>
+                  </div>
+                  <div class="segmented-mini" id="autoActionGroup">
+                    <button class="seg-btn active" type="button" data-auto-action="delete">Hapus Langsung</button>
+                    <button class="seg-btn" type="button" data-auto-action="quarantine">Karantina Aman</button>
+                  </div>
+                </div>
+
+                <div class="toggle-row">
+                  <div>
+                    <div class="toggle-title">Auto-Hapus Folder Malware</div>
+                    <div class="toggle-desc">Hapus subfolder crack/keygen/trojan di Downloads, Temp, atau Public.</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="tglAutoCleanFolders" />
+                    <span class="slider"></span>
+                  </label>
+                </div>
+
+                <div class="toggle-row">
+                  <div>
+                    <div class="toggle-title">Auto-Scan & Bersihkan USB</div>
+                    <div class="toggle-desc">Periksa autorun.inf dan file eksekusi saat flashdisk baru terhubung.</div>
                   </div>
                   <label class="switch">
                     <input type="checkbox" id="tglUsbAutoScan" />
                     <span class="slider"></span>
                   </label>
+                </div>
+
+                <div class="toggle-row">
+                  <div>
+                    <div class="toggle-title">Jadwal Auto-Clean</div>
+                    <div class="toggle-desc">Jalankan pengamanan menyeluruh otomatis di latar belakang.</div>
+                  </div>
+                  <select class="select-sleek" id="selScheduledAutoClean">
+                    <option value="0">Mati</option>
+                    <option value="30">Setiap 30 Menit</option>
+                    <option value="60">Setiap 1 Jam</option>
+                    <option value="360">Setiap 6 Jam</option>
+                  </select>
                 </div>
               </div>
             </div>

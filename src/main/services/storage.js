@@ -34,8 +34,14 @@ function getDefaultWatchedFolders() {
 function getDefaultConfig() {
   return {
     folderGuardEnabled: true,
-    autoQuarantineCritical: false,
+    autoCleanEnabled: true,
+    autoCleanAction: 'delete', // 'delete' | 'quarantine'
+    autoCleanFolders: true,
+    scheduledAutoCleanMinutes: 60, // 0 = Mati, 30, 60, 360
+    autoQuarantineCritical: true,
     usbAutoScan: true,
+    totalAutoCleaned: 0,
+    lastAutoSecure: null,
     watchedFolders: getDefaultWatchedFolders(),
     whitelistPaths: [],
     whitelistHashes: [],
@@ -73,6 +79,9 @@ function getConfig() {
   if (!Array.isArray(merged.whitelistPaths)) merged.whitelistPaths = [];
   if (!Array.isArray(merged.whitelistHashes)) merged.whitelistHashes = [];
   if (!Array.isArray(merged.whitelistEntries)) merged.whitelistEntries = [];
+  if (!['delete', 'quarantine'].includes(merged.autoCleanAction)) merged.autoCleanAction = 'delete';
+  if (typeof merged.scheduledAutoCleanMinutes !== 'number') merged.scheduledAutoCleanMinutes = 60;
+  if (typeof merged.totalAutoCleaned !== 'number') merged.totalAutoCleaned = 0;
   return merged;
 }
 
@@ -81,6 +90,13 @@ function updateConfig(patch) {
   const next = { ...current, ...patch };
   writeJson(CONFIG_FILE, next);
   return next;
+}
+
+function incrementAutoCleaned(count = 1) {
+  const cfg = getConfig();
+  const add = Number(count) || 0;
+  const total = Math.max(0, (cfg.totalAutoCleaned || 0) + add);
+  return updateConfig({ totalAutoCleaned: total });
 }
 
 function getHistory() {
@@ -93,7 +109,7 @@ function addHistory(entry) {
   const item = {
     id: crypto.randomUUID(),
     timestamp: new Date().toISOString(),
-    type: entry.type || 'info', // scan | threat | quarantine | audit | guard | update | system
+    type: entry.type || 'info', // scan | threat | quarantine | audit | guard | update | system | autoclean
     severity: entry.severity || 'Info', // Kritis | Tinggi | Sedang | Rendah | Aman | Info
     title: entry.title || '',
     detail: entry.detail || '',
@@ -175,6 +191,7 @@ module.exports = {
   APP_DATA_DIR,
   getConfig,
   updateConfig,
+  incrementAutoCleaned,
   getHistory,
   addHistory,
   clearHistory,

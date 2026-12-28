@@ -5,7 +5,8 @@ const path = require('path');
 const signatures = require('../data/signatures.json');
 const storage = require('./storage');
 const { scanSingleFile } = require('./minipulScanner');
-const { quarantineFile, getVaultDir } = require('./quarantine');
+const { getVaultDir } = require('./quarantine');
+const { cleanThreatAutomatically } = require('./autoProtect');
 const { runPowerShellJson, toArray } = require('./psRunner');
 
 const RISKY_EXTS = new Set(signatures.riskyExtensions.map((e) => e.toLowerCase()));
@@ -70,10 +71,13 @@ class FolderGuard {
       this.startUsbMonitor();
     }
 
+    const modeLabel = cfg.autoCleanEnabled
+      ? (cfg.autoCleanAction === 'quarantine' ? 'Auto-Karantina' : 'Auto-Hapus')
+      : 'Pantau Manual';
     this.recordEvent({
       kind: 'info',
-      title: 'Folder Guard Aktif',
-      detail: `Memantau ${this.watchers.size} folder secara real-time.`
+      title: 'Proteksi Real-Time Aktif',
+      detail: `Memantau ${this.watchers.size} folder • Mode: ${modeLabel}.`
     });
 
     return this.getStatus();
@@ -137,41 +141,65 @@ class FolderGuard {
     if (!hit) return null;
 
     const cfg = storage.getConfig();
-    let quarantined = false;
+    let cleaned = false;
     let actionMsg = 'Menunggu tindakan pengguna.';
+    let cleanMode = null;
 
-    if (cfg.autoQuarantineCritical && hit.severity === 'Kritis') {
-      const qRes = quarantineFile(filePath, {
-        threatName: hit.threatName,
-        severity: hit.severity,
-        reason: `${sourceLabel}: ${hit.reason}`
+    if (cfg.autoCleanEnabled) {
+      const cleanRes = await cleanThreatAutomatically(hit, {
+        action: cfg.autoCleanAction || 'delete',
+        cleanFolders: cfg.autoCleanFolders,
+        sourceLabel
       });
-      if (qRes.ok) {
-        quarantined = true;
-        actionMsg = 'Otomatis dipindahkan ke Karantina.';
-      }
-    }
 
-    storage.addHistory({
-      type: quarantined ? 'quarantine' : 'guard',
-      severity: hit.severity,
-      title: `${sourceLabel}: ${hit.threatName}`,
-      detail: `${hit.fileName} — ${actionMsg}`,
-      targetPath: hit.filePath
-    });
+      if (cleanRes.ok) {
+        cleaned = true;
+        cleanMode = cleanRes.mode;
+        if (cleanRes.mode === 'deleted_folder') {
+          actionMsg = `Folder berbahaya "${path.basename(cleanRes.removedPath)}" dihapus otomatis.`;
+        } else if (cleanRes.mode === 'deleted_file') {
+          actionMsg = 'File berbahaya dihapus otomatis.';
+        } else if (cleanRes.mode === 'quarantined') {
+          actionMsg = 'Otomatis dipindahkan ke Karantina terenkripsi.';
+        } else {
+          actionMsg = 'Ancaman sudah dibersihkan.';
+        }
+      } else {
+        actionMsg = cleanRes.error || 'Gagal membersihkan otomatis.';
+        storage.addHistory({
+          type: 'guard',
+          severity: hit.severity,
+          title: `${sourceLabel}: ${hit.threatName}`,
+          detail: `${hit.fileName} — ${actionMsg}`,
+          targetPath: hit.filePath
+        });
+      }
+    } else {
+      storage.addHistory({
+        type: 'guard',
+        severity: hit.severity,
+        title: `${sourceLabel}: ${hit.threatName}`,
+        detail: `${hit.fileName} — ${actionMsg}`,
+        targetPath: hit.filePath
+      });
+    }
 
     const event = this.recordEvent({
       kind: 'threat',
-      title: hit.threatName,
+      title: cleaned ? `Dibersihkan: ${hit.threatName}` : hit.threatName,
       detail: `${hit.fileName} (${hit.severity}) — ${actionMsg}`,
       filePath: hit.filePath,
       threat: hit,
-      quarantined
+      cleaned,
+      cleanMode,
+      quarantined: cleanMode === 'quarantined'
     });
 
     this.onThreatNotification({
-      title: `Ancaman Terdeteksi (${hit.severity})`,
-      body: `${hit.fileName}: ${hit.threatName}. ${actionMsg}`,
+      title: cleaned
+        ? `Ancaman Dibersihkan Otomatis (${hit.severity})`
+        : `Ancaman Terdeteksi (${hit.severity})`,
+      body: `${hit.fileName}: ${actionMsg}`,
       event
     });
 
@@ -192,7 +220,7 @@ class FolderGuard {
           this.recordEvent({
             kind: 'usb',
             title: `Flashdisk / USB terdeteksi (${drive})`,
-            detail: `Memindai direktori utama ${root} untuk autorun.inf dan file berisiko...`
+            detail: `Memeriksa & membersihkan otomatis autorun.inf dan file berisiko di ${root}...`
           });
           await this.scanUsbRoot(root);
         }
@@ -220,7 +248,7 @@ class FolderGuard {
       this.recordEvent({
         kind: found > 0 ? 'threat' : 'info',
         title: `Auto-Scan USB selesai (${rootPath})`,
-        detail: `${checked} file berisiko diperiksa, ${found} ancaman ditemukan.`
+        detail: `${checked} file berisiko diperiksa, ${found} ancaman ditangani.`
       });
     } catch {
       // Abaikan jika USB dilepas saat pemindaian
@@ -241,8 +269,14 @@ class FolderGuard {
     return {
       isActive: this.isActive,
       folderGuardEnabled: Boolean(cfg.folderGuardEnabled),
+      autoCleanEnabled: Boolean(cfg.autoCleanEnabled),
+      autoCleanAction: cfg.autoCleanAction || 'delete',
+      autoCleanFolders: Boolean(cfg.autoCleanFolders),
+      scheduledAutoCleanMinutes: Number(cfg.scheduledAutoCleanMinutes) || 0,
       autoQuarantineCritical: Boolean(cfg.autoQuarantineCritical),
       usbAutoScan: Boolean(cfg.usbAutoScan),
+      totalAutoCleaned: Number(cfg.totalAutoCleaned) || 0,
+      lastAutoSecure: cfg.lastAutoSecure || null,
       watchedFolders: cfg.watchedFolders || [],
       activeWatchCount: this.watchers.size,
       events: this.events

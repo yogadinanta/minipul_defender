@@ -11,6 +11,8 @@ const { scanSingleFile } = require('../src/main/services/minipulScanner');
 const quarantine = require('../src/main/services/quarantine');
 const systemStatus = require('../src/main/services/systemStatus');
 const trojanAudit = require('../src/main/services/trojanAudit');
+const autoProtect = require('../src/main/services/autoProtect');
+const storage = require('../src/main/services/storage');
 
 function sha256(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');
@@ -77,14 +79,83 @@ async function main() {
     assert.strictEqual(restoredHash, originalHash, 'Restored bytes SHA-256 must match original');
     console.log('  [PASS] Quarantine AES-256-GCM round-trip & SHA-256 integrity verified');
 
-    // 6. System status schema check
+    // 6. Safety guards: protected system & user root paths MUST be blocked
+    const mustBlock = [
+      'C:\\',
+      'C:\\Windows\\System32\\cmd.exe',
+      'C:\\Program Files',
+      'C:\\Program Files (x86)',
+      os.homedir(),
+      path.join(os.homedir(), 'Downloads'),
+      path.join(os.homedir(), 'Desktop'),
+      os.tmpdir()
+    ];
+    for (const p of mustBlock) {
+      assert.strictEqual(autoProtect.isProtectedPath(p), true, `Path MUST be protected: ${p}`);
+    }
+    const blockedClean = await autoProtect.cleanThreatAutomatically({
+      filePath: 'C:\\Windows\\System32\\cmd.exe',
+      threatName: 'Test:Blocked'
+    });
+    assert.strictEqual(blockedClean.ok, false, 'Auto-clean MUST refuse protected path');
+    assert.strictEqual(blockedClean.blocked, true, 'Auto-clean MUST set blocked=true');
+    console.log('  [PASS] Protected path safety guards verified');
+
+    // Simpan nilai totalAutoCleaned agar test tidak mengotori counter pengguna
+    const beforeCount = storage.getConfig().totalAutoCleaned || 0;
+
+    // 7. Auto-clean standalone file deletion
+    const delFile = path.join(tempDir, 'dokumen.pdf.exe');
+    fs.writeFileSync(delFile, 'dummy-double-ext', 'utf8');
+    const delRes = await autoProtect.cleanThreatAutomatically(
+      { filePath: delFile, threatName: 'Trojan:Win32/Double-Extension-Disguise', severity: 'Kritis' },
+      { action: 'delete', cleanFolders: true, sourceLabel: 'SmokeTest' }
+    );
+    assert(delRes.ok && delRes.mode === 'deleted_file', `Expected deleted_file, got ${JSON.stringify(delRes)}`);
+    assert(!fs.existsSync(delFile), 'Threat file must be auto-deleted');
+    assert(fs.existsSync(tempDir), 'Parent temp root must NOT be deleted');
+    console.log('  [PASS] Auto-clean deleted standalone threat file safely');
+
+    // 8. Auto-clean dedicated malware subfolder (inside os.tmpdir())
+    const malDir = path.join(os.tmpdir(), `minipul-test-folder-keygen-${Date.now()}`);
+    fs.mkdirSync(malDir, { recursive: true });
+    const malFile = path.join(malDir, 'keygen.exe');
+    fs.writeFileSync(malFile, 'dummy-keygen', 'utf8');
+    const foundDir = autoProtect.findRemovableMaliciousFolder(malFile);
+    assert.strictEqual(path.resolve(foundDir), path.resolve(malDir), 'Expected malicious folder to be detected');
+    const dirRes = await autoProtect.cleanThreatAutomatically(
+      { filePath: malFile, threatName: 'HackTool:Win32/Keygen-Or-Activator', severity: 'Tinggi' },
+      { action: 'delete', cleanFolders: true, sourceLabel: 'SmokeTest' }
+    );
+    assert(dirRes.ok && dirRes.mode === 'deleted_folder', `Expected deleted_folder, got ${JSON.stringify(dirRes)}`);
+    assert(!fs.existsSync(malDir), 'Malicious folder must be removed completely');
+    assert(fs.existsSync(os.tmpdir()), 'os.tmpdir() itself must NEVER be removed');
+    console.log('  [PASS] Auto-clean deleted nested malware folder safely');
+
+    // 9. Auto-clean quarantine mode
+    const autoQFile = path.join(tempDir, 'auto-q-sample.txt');
+    fs.writeFileSync(autoQFile, `safe ${signatures.safeTestMarker}`, 'utf8');
+    const autoQRes = await autoProtect.cleanThreatAutomatically(
+      { filePath: autoQFile, threatName: 'Test:Minipul/Safe-Detection-Check', severity: 'Tinggi' },
+      { action: 'quarantine', cleanFolders: false, sourceLabel: 'SmokeTest' }
+    );
+    assert(autoQRes.ok && autoQRes.mode === 'quarantined', `Expected quarantined, got ${JSON.stringify(autoQRes)}`);
+    assert(!fs.existsSync(autoQFile), 'File must be removed after auto-quarantine');
+    const cleanVault = quarantine.deleteQuarantined(autoQRes.entry.id);
+    assert(cleanVault.ok, 'Cleanup smoke quarantine entry failed');
+    console.log('  [PASS] Auto-clean quarantine mode verified');
+
+    // Kembalikan counter pengguna
+    storage.updateConfig({ totalAutoCleaned: beforeCount });
+
+    // 10. System status schema check
     const status = await systemStatus.getSystemStatus();
     assert(typeof status.isAdmin === 'boolean', 'status.isAdmin must be boolean');
     assert(status.defender && typeof status.defender.isActive === 'boolean', 'status.defender.isActive must be boolean');
     assert(Array.isArray(status.antivirusProducts), 'status.antivirusProducts must be array');
     console.log('  [PASS] systemStatus schema OK (AV:', status.antivirusProducts.map((a) => a.displayName).join(', ') || 'none', '| Defender active:', status.defender.isActive, ')');
 
-    // 7. Trojan audit schema check
+    // 11. Trojan audit schema check
     const audit = await trojanAudit.runFullAudit();
     assert(audit && audit.summary && typeof audit.summary.totalSuspicious === 'number', 'audit.summary missing');
     assert(Array.isArray(audit.exclusions), 'audit.exclusions must be array');

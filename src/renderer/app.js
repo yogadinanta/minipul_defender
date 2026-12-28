@@ -28,8 +28,8 @@ const VIEW_META = {
     subtitle: 'Periksa celah yang sering dimanfaatkan trojan untuk bersembunyi dan aktif kembali setelah restart.'
   },
   guard: {
-    title: 'Folder Guard Real-Time',
-    subtitle: 'Pantau folder rawan dan USB secara otomatis untuk menghadang file berbahaya sejak pertama masuk.'
+    title: 'Proteksi Otomatis',
+    subtitle: 'Pengamanan real-time, auto-hapus file/folder malware, auto-scan USB, dan jadwal pembersihan.'
   },
   quarantine: {
     title: 'Ruang Karantina Aman',
@@ -153,7 +153,12 @@ function updateNavBadges() {
   dot.classList.toggle('active', Boolean(state.guardStatus && state.guardStatus.isActive));
 
   document.getElementById('metricThreats').textContent = threatCount;
-  document.getElementById('metricQuarantine').textContent = qCount;
+  const qMetric = document.getElementById('metricQuarantine');
+  if (qMetric) qMetric.textContent = qCount;
+  const autoMetric = document.getElementById('metricAutoCleaned');
+  if (autoMetric && state.guardStatus) {
+    autoMetric.textContent = Number(state.guardStatus.totalAutoCleaned || 0).toLocaleString('id-ID');
+  }
 }
 
 function renderHeroAndStatus() {
@@ -684,17 +689,39 @@ function renderGuardStatus() {
   if (!g) return;
 
   document.getElementById('tglGuardEnabled').checked = Boolean(g.folderGuardEnabled);
-  document.getElementById('tglAutoQuarantine').checked = Boolean(g.autoQuarantineCritical);
+  const tglAutoClean = document.getElementById('tglAutoCleanEnabled');
+  if (tglAutoClean) tglAutoClean.checked = Boolean(g.autoCleanEnabled);
+  const tglAutoFolders = document.getElementById('tglAutoCleanFolders');
+  if (tglAutoFolders) tglAutoFolders.checked = Boolean(g.autoCleanFolders);
   document.getElementById('tglUsbAutoScan').checked = Boolean(g.usbAutoScan);
+
+  const selSchedule = document.getElementById('selScheduledAutoClean');
+  if (selSchedule) selSchedule.value = String(g.scheduledAutoCleanMinutes || 0);
+
+  document.querySelectorAll('#autoActionGroup [data-auto-action]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.autoAction === (g.autoCleanAction || 'delete'));
+  });
 
   const badge = document.getElementById('guardStateBadge');
   badge.textContent = g.isActive ? 'Aktif' : 'Nonaktif';
   badge.className = `badge ${g.isActive ? 'safe' : 'warn'}`;
 
-  document.getElementById('metricGuard').textContent = g.isActive ? 'Aktif' : 'Nonaktif';
+  const modeText = !g.isActive
+    ? 'Nonaktif'
+    : !g.autoCleanEnabled
+      ? 'Pantau Manual'
+      : g.autoCleanAction === 'quarantine'
+        ? 'Aktif (Karantina)'
+        : 'Aktif (Hapus)';
+  document.getElementById('metricGuard').textContent = modeText;
   document.getElementById('metricGuardNote').textContent = g.isActive
-    ? `Memantau ${g.activeWatchCount} folder secara real-time`
-    : 'Aktifkan di menu Folder Guard';
+    ? `Memantau ${g.activeWatchCount} folder • Auto-USB ${g.usbAutoScan ? 'On' : 'Off'}`
+    : 'Aktifkan di menu Proteksi Otomatis';
+
+  const autoMetric = document.getElementById('metricAutoCleaned');
+  if (autoMetric) {
+    autoMetric.textContent = Number(g.totalAutoCleaned || 0).toLocaleString('id-ID');
+  }
 
   const folderList = document.getElementById('watchedFoldersList');
   if (!g.watchedFolders || !g.watchedFolders.length) {
@@ -838,10 +865,90 @@ async function loadSystemStatus() {
   renderHeroAndStatus();
 }
 
+async function startAutoSecure() {
+  if (state.isScanning) {
+    showToast('Proses pemindaian sedang berjalan.', 'warn');
+    return;
+  }
+  switchView('dashboard');
+  const btn = document.getElementById('btnHeroAutoSecure');
+  const card = document.getElementById('autoSecureCard');
+  const titleEl = document.getElementById('autoSecureTitle');
+  const detailEl = document.getElementById('autoSecureDetail');
+  const barWrap = document.getElementById('autoSecureProgressWrap');
+  const bar = document.getElementById('autoSecureProgressBar');
+  const summaryEl = document.getElementById('autoSecureSummary');
+  const btnClose = document.getElementById('btnCloseAutoSecure');
+
+  btn.disabled = true;
+  btn.textContent = 'Mengamankan...';
+  card.classList.remove('hidden');
+  barWrap.classList.remove('hidden');
+  summaryEl.classList.add('hidden');
+  btnClose.classList.add('hidden');
+  bar.style.width = '10%';
+  titleEl.textContent = 'Mengamankan laptop secara otomatis...';
+  detailEl.textContent = 'Tahap 1/5 — Menyiapkan pemindaian menyeluruh.';
+
+  const res = await window.minipul.runAutoSecure();
+  if (!res || !res.ok) {
+    btn.disabled = false;
+    btn.textContent = 'Amankan Otomatis';
+    btnClose.classList.remove('hidden');
+    barWrap.classList.add('hidden');
+    titleEl.textContent = res && res.busy ? 'Sedang berjalan' : 'Pengamanan otomatis gagal';
+    detailEl.textContent = (res && res.error) || 'Terjadi kendala.';
+    showToast(detailEl.textContent, 'warn');
+  }
+}
+
+function renderAutoSecureSummary(summary) {
+  const btn = document.getElementById('btnHeroAutoSecure');
+  const card = document.getElementById('autoSecureCard');
+  const titleEl = document.getElementById('autoSecureTitle');
+  const detailEl = document.getElementById('autoSecureDetail');
+  const barWrap = document.getElementById('autoSecureProgressWrap');
+  const summaryEl = document.getElementById('autoSecureSummary');
+  const btnClose = document.getElementById('btnCloseAutoSecure');
+
+  btn.disabled = false;
+  btn.textContent = 'Amankan Otomatis';
+  card.classList.remove('hidden');
+  barWrap.classList.add('hidden');
+  btnClose.classList.remove('hidden');
+  summaryEl.classList.remove('hidden');
+
+  const sec = Math.max(1, Math.round((summary.elapsedMs || 0) / 1000));
+  const persistTotal = (summary.exclusionsRemoved || 0) + (summary.startupRemoved || 0) + (summary.tasksCleaned || 0);
+  const totalFixed = (summary.filesDeleted || 0) + (summary.foldersDeleted || 0) + (summary.quarantined || 0) +
+    (summary.processesKilled || 0) + persistTotal + (summary.defenderRemediated ? 1 : 0);
+
+  titleEl.textContent = totalFixed > 0
+    ? `Laptop berhasil diamankan (${totalFixed} ancaman dibersihkan)`
+    : 'Laptop bersih — tidak ada ancaman berbahaya';
+  detailEl.textContent = `Selesai dalam ${sec} dtk • ${Number(summary.scannedCount || 0).toLocaleString('id-ID')} file diperiksa.`;
+
+  const parts = [];
+  parts.push(`<strong>${summary.filesDeleted || 0}</strong> file dihapus`);
+  parts.push(`<strong>${summary.foldersDeleted || 0}</strong> folder malware dihapus`);
+  if (summary.quarantined) parts.push(`<strong>${summary.quarantined}</strong> dikarantina`);
+  parts.push(`<strong>${summary.processesKilled || 0}</strong> proses kritis dihentikan`);
+  parts.push(`<strong>${persistTotal}</strong> persistensi dibersihkan`);
+  if (summary.realtimeRestored) parts.push('<strong>Real-Time Defender diaktifkan kembali</strong>');
+  summaryEl.innerHTML = parts.join(' &nbsp;•&nbsp; ') +
+    (summary.needsAdminForSome ? '<div style="margin-top:6px;color:#fbbf24;">Sebagian item sistem butuh hak Administrator. Klik "Jalankan sebagai Admin" di pojok kiri bawah lalu ulangi.</div>' : '');
+}
+
 async function createSafeTest() {
   const res = await window.minipul.createSafeTestFile();
   if (res.ok) {
-    showToast(`File uji aman dibuat: ${res.filePath}. Folder Guard akan segera mendeteksinya atau jalankan Scan Cepat.`, 'success');
+    const autoOn = state.guardStatus && state.guardStatus.folderGuardEnabled && state.guardStatus.autoCleanEnabled;
+    showToast(
+      autoOn
+        ? `File uji dibuat di Downloads — Proteksi Otomatis akan segera mendeteksi & membersihkannya!`
+        : `File uji aman dibuat: ${res.filePath}. Jalankan Scan Cepat atau Amankan Otomatis.`,
+      'success'
+    );
     await loadHistory();
   } else {
     showToast(`Gagal membuat file uji: ${res.error}`, 'error');
@@ -861,8 +968,13 @@ function wireEvents() {
   });
   const btnTopQuickScan = document.getElementById('btnTopQuickScan');
   if (btnTopQuickScan) btnTopQuickScan.addEventListener('click', () => startScan('quick'));
+  const btnHeroAutoSecure = document.getElementById('btnHeroAutoSecure');
+  if (btnHeroAutoSecure) btnHeroAutoSecure.addEventListener('click', startAutoSecure);
   document.getElementById('btnHeroQuickScan').addEventListener('click', () => startScan('quick'));
-  document.getElementById('btnHeroAudit').addEventListener('click', () => { switchView('audit'); runAudit(); });
+  const btnHeroAudit = document.getElementById('btnHeroAudit');
+  if (btnHeroAudit) btnHeroAudit.addEventListener('click', () => { switchView('audit'); runAudit(); });
+  const btnCloseAuto = document.getElementById('btnCloseAutoSecure');
+  if (btnCloseAuto) btnCloseAuto.addEventListener('click', () => document.getElementById('autoSecureCard').classList.add('hidden'));
   document.getElementById('btnViewAllHistory').addEventListener('click', () => switchView('settings'));
 
   document.getElementById('btnElevateAdmin').addEventListener('click', async () => {
@@ -904,18 +1016,30 @@ function wireEvents() {
     });
   });
 
-  // Folder Guard
-  const toggleHandler = async () => {
-    state.guardStatus = await window.minipul.toggleGuard({
+  // Folder Guard / Proteksi Otomatis
+  const toggleHandler = async (extraPatch = {}) => {
+    const patch = {
       folderGuardEnabled: document.getElementById('tglGuardEnabled').checked,
-      autoQuarantineCritical: document.getElementById('tglAutoQuarantine').checked,
-      usbAutoScan: document.getElementById('tglUsbAutoScan').checked
-    });
+      autoCleanEnabled: document.getElementById('tglAutoCleanEnabled').checked,
+      autoCleanFolders: document.getElementById('tglAutoCleanFolders').checked,
+      usbAutoScan: document.getElementById('tglUsbAutoScan').checked,
+      scheduledAutoCleanMinutes: Number(document.getElementById('selScheduledAutoClean').value) || 0,
+      ...extraPatch
+    };
+    state.guardStatus = await window.minipul.toggleGuard(patch);
     renderGuardStatus();
   };
-  document.getElementById('tglGuardEnabled').addEventListener('change', toggleHandler);
-  document.getElementById('tglAutoQuarantine').addEventListener('change', toggleHandler);
-  document.getElementById('tglUsbAutoScan').addEventListener('change', toggleHandler);
+  document.getElementById('tglGuardEnabled').addEventListener('change', () => toggleHandler());
+  document.getElementById('tglAutoCleanEnabled').addEventListener('change', () => toggleHandler());
+  document.getElementById('tglAutoCleanFolders').addEventListener('change', () => toggleHandler());
+  document.getElementById('tglUsbAutoScan').addEventListener('change', () => toggleHandler());
+  document.getElementById('selScheduledAutoClean').addEventListener('change', () => {
+    toggleHandler();
+    showToast('Jadwal pembersihan otomatis diperbarui.');
+  });
+  document.querySelectorAll('#autoActionGroup [data-auto-action]').forEach((btn) => {
+    btn.addEventListener('click', () => toggleHandler({ autoCleanAction: btn.dataset.autoAction }));
+  });
   document.getElementById('btnAddGuardFolder').addEventListener('click', async () => {
     const res = await window.minipul.addGuardFolder();
     if (!res.canceled && res.status) {
@@ -991,15 +1115,32 @@ function wireEvents() {
       if (state.view === 'guard') renderGuardStatus();
     }
     if (ev.kind === 'threat') {
-      showToast(`Folder Guard: ${ev.title} (${ev.detail})`, 'error');
+      showToast(`${ev.cleaned ? 'Dibersihkan otomatis' : 'Ancaman terdeteksi'}: ${ev.title}`, ev.cleaned ? 'success' : 'error');
+      loadGuardStatus();
       loadQuarantine();
       loadHistory();
     }
   });
 
+  window.minipul.onAutoProtectProgress((p) => {
+    const pct = Math.min(95, Math.max(10, Math.round((p.step / p.totalSteps) * 100)));
+    document.getElementById('autoSecureTitle').textContent = `Tahap ${p.step}/${p.totalSteps} — ${p.label}`;
+    document.getElementById('autoSecureDetail').textContent = p.detail || '';
+    document.getElementById('autoSecureProgressBar').style.width = `${pct}%`;
+  });
+
+  window.minipul.onAutoProtectComplete(async (summary) => {
+    if (summary && summary.ok) {
+      renderAutoSecureSummary(summary);
+    }
+    await Promise.all([loadSystemStatus(), loadDefenderThreats(), loadGuardStatus(), loadQuarantine(), loadSettings(), loadHistory()]);
+  });
+
   window.minipul.onQuickAction((payload) => {
     if (payload && payload.action === 'quickScan') {
       startScan('quick');
+    } else if (payload && payload.action === 'autoSecure') {
+      startAutoSecure();
     }
   });
 }

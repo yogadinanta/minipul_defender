@@ -5,7 +5,8 @@ Aplikasi keamanan & pembersih trojan untuk **Windows 10/11 (64-bit)** berbahasa 
 - **Windows Defender Engine** (`MpCmdRun.exe` + PowerShell cmdlets) — otomatis terhubung untuk update definisi, pemindaian, dan pembersihan ancaman aktif saat Windows Defender aktif (serta menampilkan status mode pasif secara jelas bila antivirus pihak ketiga seperti McAfee sedang aktif).
 - **Minipul Independent Engine** — selalu aktif untuk **Scan Cepat**, **Scan Penuh**, **Scan Folder / USB**, dan **Scan File Tunggal** (mendeteksi signature SHA-256 termasuk hash uji EICAR, marker uji aman, penyamaran ekstensi ganda seperti `.pdf.exe`, pola HackTool/Keygen/Ravartar/Posilod, skrip PowerShell terenkode/dropper, `autorun.inf`, dan shortcut `.lnk` mencurigakan).
 - **Audit Persistensi Trojan** — memeriksa *Exclusions* Defender (termasuk Registry), *Startup & Registry Run*, *Tugas Terjadwal (Scheduled Tasks)*, dan *Proses Aktif*.
-- **Folder Guard Real-Time & Auto-Scan USB** — memantau folder rawan (`Downloads`, `Desktop`, `Temp`) secara otomatis dan memeriksa flashdisk baru.
+- **Mode Amankan Otomatis (Auto-Secure & Auto-Clean)** — 1 klik (atau terjadwal otomatis tiap 30 menit / 1 jam / 6 jam) untuk memindai sistem, menghentikan proses trojan kritis, menghapus otomatis file & subfolder malware (`crack`/`keygen`/`trojan` di area rawan), membersihkan persistensi kritis (Exclusion, Startup, Tugas Terjadwal), serta menyalakan kembali real-time Defender bila mati. Dilengkapi *safety guard* ketat agar folder sistem Windows dan folder utama pengguna tidak pernah terhapus.
+- **Proteksi Otomatis Real-Time & Auto-Scan USB** — memantau folder rawan (`Downloads`, `Desktop`, `Temp`) secara otomatis, membersihkan ancaman saat masuk (pilih **Hapus Langsung** atau **Karantina Aman**), dan memeriksa flashdisk baru.
 - **Ruang Karantina Aman** — mengisolasi dan mengenkripsi file dengan **AES-256-GCM** serta verifikasi integritas SHA-256 saat pemulihan.
 
 ---

@@ -13,6 +13,7 @@ const quarantine = require('./services/quarantine');
 const { MinipulScanner } = require('./services/minipulScanner');
 const trojanAudit = require('./services/trojanAudit');
 const { FolderGuard } = require('./services/folderGuard');
+const { AutoProtect } = require('./services/autoProtect');
 
 const APP_TITLE = 'Minipul Defender';
 const ICON_PATH = path.join(__dirname, '..', '..', 'assets', 'icon.png');
@@ -24,6 +25,12 @@ let shownTrayNotice = false;
 app.isQuiting = false;
 
 const scanner = new MinipulScanner();
+const autoProtect = new AutoProtect({
+  scanner,
+  onProgress: (progress) => sendToRenderer('autoprotect:progress', progress),
+  onComplete: (summary) => sendToRenderer('autoprotect:complete', summary),
+  onNotification: ({ title, body }) => showNotification(title, body)
+});
 const folderGuard = new FolderGuard({
   onEvent: (event) => {
     sendToRenderer('guard:event', event);
@@ -113,6 +120,13 @@ function updateTrayMenu() {
       click: () => ensureMainWindowVisible()
     },
     {
+      label: 'Amankan & Bersihkan Otomatis',
+      click: () => {
+        ensureMainWindowVisible();
+        sendToRenderer('app:quickAction', { action: 'autoSecure' });
+      }
+    },
+    {
       label: 'Mulai Scan Cepat',
       click: () => {
         ensureMainWindowVisible();
@@ -172,11 +186,16 @@ function registerIpcHandlers() {
     const res = await systemStatus.relaunchAsAdmin(app);
     if (res.ok) {
       app.isQuiting = true;
+      autoProtect.stopScheduler();
       folderGuard.stop();
       setTimeout(() => app.quit(), 300);
     }
     return res;
   });
+
+  // Proteksi & Pembersihan Otomatis
+  ipcMain.handle('autoprotect:run', async () => autoProtect.runAutoSecure({ trigger: 'manual' }));
+  ipcMain.handle('autoprotect:status', async () => autoProtect.getStatus());
 
   // Pemindaian
   ipcMain.handle('scan:start', async (_event, options = {}) => {
@@ -398,6 +417,7 @@ function registerIpcHandlers() {
   ipcMain.handle('guard:toggle', async (_event, patch = {}) => {
     storage.updateConfig(patch);
     const status = folderGuard.restart();
+    autoProtect.restartScheduler();
     updateTrayMenu();
     return status;
   });
@@ -438,6 +458,7 @@ function registerIpcHandlers() {
   });
   ipcMain.handle('settings:update', async (_event, patch) => {
     const next = storage.updateConfig(patch);
+    autoProtect.restartScheduler();
     return { ok: true, config: next };
   });
   ipcMain.handle('settings:setAutoStart', async (_event, enabled) => {
@@ -471,11 +492,13 @@ if (!gotLock) {
     createWindow();
     createTray();
     folderGuard.start();
+    autoProtect.startScheduler();
     updateTrayMenu();
   });
 
   app.on('before-quit', () => {
     app.isQuiting = true;
+    autoProtect.stopScheduler();
     folderGuard.stop();
   });
 

@@ -14,6 +14,10 @@ contextBridge.exposeInMainWorld('minipul', {
   openWindowsSecurity: () => ipcRenderer.invoke('system:openSecurity'),
   relaunchAsAdmin: () => ipcRenderer.invoke('system:relaunchAdmin'),
 
+  // Proteksi & Pembersihan Otomatis
+  runAutoSecure: () => ipcRenderer.invoke('autoprotect:run'),
+  getAutoProtectStatus: () => ipcRenderer.invoke('autoprotect:status'),
+
   // Pemindaian
   startScan: (options) => ipcRenderer.invoke('scan:start', options),
   cancelScan: () => ipcRenderer.invoke('scan:cancel'),
@@ -43,7 +47,7 @@ contextBridge.exposeInMainWorld('minipul', {
   restoreQuarantine: (id) => ipcRenderer.invoke('quarantine:restore', id),
   deleteQuarantine: (id) => ipcRenderer.invoke('quarantine:delete', id),
 
-  // Folder Guard
+  // Folder Guard / Proteksi Otomatis
   getGuardStatus: () => ipcRenderer.invoke('guard:status'),
   toggleGuard: (patch) => ipcRenderer.invoke('guard:toggle', patch),
   addGuardFolder: () => ipcRenderer.invoke('guard:addFolder'),
@@ -62,5 +66,7 @@ contextBridge.exposeInMainWorld('minipul', {
   onScanThreat: (cb) => subscribe('scan:threat', cb),
   onScanComplete: (cb) => subscribe('scan:complete', cb),
   onGuardEvent: (cb) => subscribe('guard:event', cb),
-  onQuickAction: (cb) => subscribe('app:quickAction', cb)
+  onQuickAction: (cb) => subscribe('app:quickAction', cb),
+  onAutoProtectProgress: (cb) => subscribe('autoprotect:progress', cb),
+  onAutoProtectComplete: (cb) => subscribe('autoprotect:complete', cb)
 });

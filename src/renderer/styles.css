@@ -1149,3 +1149,75 @@ table.audit-table {
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.11); border-radius: 99px; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.2); }
+
+/* Auto-Secure Progress & Summary */
+.auto-secure-card {
+  border-color: rgba(16, 185, 129, 0.24);
+  background: linear-gradient(120deg, rgba(16, 185, 129, 0.06), var(--surface) 60%);
+}
+
+.auto-secure-card .progress-bar {
+  transition: width 0.35s ease;
+}
+
+.auto-secure-summary {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+
+.auto-secure-summary strong {
+  color: var(--text);
+}
+
+/* Segmented Mini Control */
+.segmented-mini {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  background: var(--sidebar);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  flex-shrink: 0;
+}
+
+.seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.15s, color 0.15s;
+}
+
+.seg-btn:hover {
+  color: var(--text);
+}
+
+.seg-btn.active {
+  background: var(--emerald-soft);
+  color: var(--emerald);
+  font-weight: 600;
+}
+
+/* Sleek Select */
+.select-sleek {
+  background: var(--sidebar);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  outline: none;
+  flex-shrink: 0;
+}
+
+.select-sleek:focus {
+  border-color: rgba(16, 185, 129, 0.5);
+}
