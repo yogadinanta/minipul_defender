@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:;" />
+  <title>Minipul Defender</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="../../assets/icon.png" alt="Logo" class="brand-logo" />
+        <div>
+          <div class="brand-name">Minipul Defender</div>
+          <div class="brand-sub">Proteksi Berlapis Windows</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-view="dashboard">
+          <svg viewBox="0 0 24 24" class="nav-icon"><path d="M12 2L4 5v6c0 5.55 3.84 10.74 8 12 4.16-1.26 8-6.45 8-12V5l-8-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Beranda</span>
+        </button>
+
+        <button class="nav-item" data-view="scan">
+          <svg viewBox="0 0 24 24" class="nav-icon"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span>Pemindaian</span>
+          <span class="nav-badge hidden" id="navScanBadge">0</span>
+        </button>
+
+        <button class="nav-item" data-view="audit">
+          <svg viewBox="0 0 24 24" class="nav-icon"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="9" y="3" width="6" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 12h6M9 16h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span>Audit Trojan</span>
+          <span class="nav-badge warn hidden" id="navAuditBadge">0</span>
+        </button>
+
+        <button class="nav-item" data-view="guard">
+          <svg viewBox="0 0 24 24" class="nav-icon"><path d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="2.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          <span>Folder Guard</span>
+          <span class="nav-dot active" id="navGuardDot"></span>
+        </button>
+
+        <button class="nav-item" data-view="quarantine">
+          <svg viewBox="0 0 24 24" class="nav-icon"><rect x="4" y="10" width="16" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10V7a4 4 0 018 0v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span>Karantina</span>
+          <span class="nav-badge info hidden" id="navQuarantineBadge">0</span>
+        </button>
+
+        <button class="nav-item" data-view="settings">
+          <svg viewBox="0 0 24 24" class="nav-icon"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.66.08 1.24.53 1.44 1.17.1.27.16.55.16.83s-.06.56-.16.83c-.2.64-.78 1.09-1.44 1.17" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+          <span>Riwayat & Pengaturan</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="privilege-card" id="privilegeCard">
+          <div class="privilege-label">Hak Akses</div>
+          <div class="privilege-value" id="privilegeValue">Memeriksa...</div>
+          <button class="btn btn-xs btn-amber hidden" id="btnElevateAdmin">Jalankan sebagai Admin</button>
+        </div>
+        <div class="version-text">Versi 1.0.0 • Mode Offline Aman</div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div>
+          <h1 class="page-title" id="pageTitle">Beranda Keamanan</h1>
+          <p class="page-subtitle" id="pageSubtitle">Ringkasan status antivirus, Windows Defender, dan proteksi sistem laptop Anda.</p>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-ghost" id="btnRefreshAll">Segarkan Status</button>
+          <button class="btn btn-primary" id="btnTopQuickScan">Scan Cepat</button>
+        </div>
+      </header>
+
+      <!-- VIEW: BERANDA -->
+      <section class="view active" id="view-dashboard">
+        <div class="hero-banner safe" id="heroBanner">
+          <div class="hero-icon-wrap" id="heroIconWrap">
+            <svg viewBox="0 0 24 24" class="hero-svg"><path d="M12 2L4 5v6c0 5.55 3.84 10.74 8 12 4.16-1.26 8-6.45 8-12V5l-8-3z" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 12l2.3 2.3L15.8 9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="hero-text">
+            <h2 id="heroTitle">Memeriksa status keamanan laptop...</h2>
+            <p id="heroDesc">Menghubungkan ke Windows Security Center dan Minipul Engine.</p>
+          </div>
+          <div class="hero-actions">
+            <button class="btn btn-primary" id="btnHeroQuickScan">Mulai Scan Cepat</button>
+            <button class="btn btn-secondary" id="btnHeroAudit">Audit Trojan</button>
+          </div>
+        </div>
+
+        <!-- Quick Actions Row -->
+        <div class="quick-actions">
+          <button class="action-pill" id="btnQuickUpdate">
+            <span class="pill-title">Update Definisi</span>
+            <span class="pill-sub">Perbarui signature Defender</span>
+          </button>
+          <button class="action-pill" id="btnQuickSecurity">
+            <span class="pill-title">Windows Security</span>
+            <span class="pill-sub">Buka panel resmi Windows</span>
+          </button>
+          <button class="action-pill" id="btnQuickSafeTest">
+            <span class="pill-title">Uji Deteksi Aman</span>
+            <span class="pill-sub">Buat file uji tidak berbahaya</span>
+          </button>
+          <button class="action-pill" id="btnQuickUsb">
+            <span class="pill-title">Scan Folder / USB</span>
+            <span class="pill-sub">Pilih folder atau flashdisk</span>
+          </button>
+        </div>
+
+        <!-- Metrics Grid -->
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-label">Ancaman Ditemukan</div>
+            <div class="metric-value" id="metricThreats">0</div>
+            <div class="metric-note" id="metricThreatsNote">Sesi saat ini</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">File Dikarantina</div>
+            <div class="metric-value" id="metricQuarantine">0</div>
+            <div class="metric-note">Terenkripsi AES-256</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Folder Guard</div>
+            <div class="metric-value small" id="metricGuard">Aktif</div>
+            <div class="metric-note" id="metricGuardNote">Memantau folder rawan</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Terakhir Dipindai</div>
+            <div class="metric-value small" id="metricLastScan">Belum pernah</div>
+            <div class="metric-note" id="metricLastScanNote">Klik Scan Cepat untuk mulai</div>
+          </div>
+        </div>
+
+        <!-- Dual Columns: System Status + Recent Activity -->
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h3>Status Sistem & Antivirus</h3>
+              <span class="badge info" id="osBadge">Windows</span>
+            </div>
+            <div class="status-list" id="systemStatusList">
+              <div class="empty-inline">Memuat informasi sistem...</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Aktivitas Terbaru</h3>
+              <button class="btn-link" id="btnViewAllHistory">Lihat semua</button>
+            </div>
+            <div class="activity-list" id="recentActivityList">
+              <div class="empty-inline">Belum ada aktivitas tercatat.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: PEMINDAIAN -->
+      <section class="view" id="view-scan">
+        <div class="scan-modes-grid">
+          <div class="scan-card" id="cardScanQuick">
+            <div class="scan-card-title">Scan Cepat</div>
+            <div class="scan-card-desc">Memindai Downloads, Desktop, Temp, AppData, Startup, Public, dan proses aktif.</div>
+            <button class="btn btn-primary full" data-scan-mode="quick">Jalankan Scan Cepat</button>
+          </div>
+          <div class="scan-card" id="cardScanFull">
+            <div class="scan-card-title">Scan Penuh</div>
+            <div class="scan-card-desc">Memindai seluruh drive lokal dan removable secara menyeluruh.</div>
+            <button class="btn btn-secondary full" data-scan-mode="full">Jalankan Scan Penuh</button>
+          </div>
+          <div class="scan-card" id="cardScanFolder">
+            <div class="scan-card-title">Scan Folder / USB</div>
+            <div class="scan-card-desc">Pilih folder tertentu atau flashdisk untuk diperiksa dari virus dan autorun.</div>
+            <button class="btn btn-secondary full" data-scan-mode="folder">Pilih Folder / USB</button>
+          </div>
+          <div class="scan-card" id="cardScanFile">
+            <div class="scan-card-title">Scan File Tunggal</div>
+            <div class="scan-card-desc">Periksa satu file mencurigakan (installer, dokumen, skrip, atau shortcut).</div>
+            <button class="btn btn-secondary full" data-scan-mode="file">Pilih File</button>
+          </div>
+        </div>
+
+        <!-- Progress Panel -->
+        <div class="card hidden" id="scanProgressCard">
+          <div class="card-header">
+            <h3 id="scanProgressTitle">Memindai sistem...</h3>
+            <button class="btn btn-danger btn-sm" id="btnCancelScan">Hentikan Scan</button>
+          </div>
+          <div class="progress-track">
+            <div class="progress-bar indeterminate" id="scanProgressBar"></div>
+          </div>
+          <div class="scan-stats-row">
+            <span><strong id="scanCount">0</strong> file dipindai</span>
+            <span><strong id="scanThreatCount">0</strong> ancaman</span>
+            <span>Durasi: <strong id="scanElapsed">0 dtk</strong></span>
+          </div>
+          <div class="scan-current-file" id="scanCurrentFile">Menyiapkan pemindaian...</div>
+        </div>
+
+        <!-- Scan Note (Defender Passive Mode etc.) -->
+        <div class="notice-bar hidden" id="scanNoteBar"></div>
+
+        <!-- Scan Results -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Hasil Deteksi Pemindaian</h3>
+              <p class="card-sub" id="scanResultsSubtitle">Belum ada pemindaian pada sesi ini.</p>
+            </div>
+            <div class="header-actions">
+              <button class="btn btn-danger btn-sm hidden" id="btnQuarantineAll">Karantina Semua</button>
+            </div>
+          </div>
+          <div id="scanResultsList" class="threat-list">
+            <div class="empty-state">Pilih mode pemindaian di atas untuk memeriksa file di laptop Anda.</div>
+          </div>
+        </div>
+
+        <!-- Windows Defender Threats Panel -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Ancaman Terdeteksi Windows Defender</h3>
+              <p class="card-sub" id="defenderThreatsSub">Menampilkan ancaman aktif yang tercatat oleh engine resmi Windows Defender.</p>
+            </div>
+            <div class="header-actions">
+              <button class="btn btn-ghost btn-sm" id="btnRefreshDefenderThreats">Muat Ulang</button>
+              <button class="btn btn-amber btn-sm hidden" id="btnRemediateDefender">Atasi Ancaman Defender</button>
+            </div>
+          </div>
+          <div id="defenderThreatsList" class="threat-list">
+            <div class="empty-inline">Memeriksa ancaman Windows Defender...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: AUDIT TROJAN -->
+      <section class="view" id="view-audit">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Audit Persistensi Trojan</h3>
+              <p class="card-sub">Mendeteksi teknik bertahan trojan: pengecualian Defender, Startup Registry, Tugas Terjadwal, dan proses mencurigakan.</p>
+            </div>
+            <div class="header-actions">
+              <label class="checkbox-inline">
+                <input type="checkbox" id="chkSuspiciousOnly" />
+                <span>Hanya yang mencurigakan</span>
+              </label>
+              <button class="btn btn-primary" id="btnRunAudit">Mulai Audit Sistem</button>
+            </div>
+          </div>
+
+          <div class="audit-summary-row" id="auditSummaryRow">
+            <div class="mini-stat"><span>Exclusions</span><strong id="sumExclusions">-</strong></div>
+            <div class="mini-stat"><span>Startup</span><strong id="sumStartup">-</strong></div>
+            <div class="mini-stat"><span>Tugas Terjadwal</span><strong id="sumTasks">-</strong></div>
+            <div class="mini-stat"><span>Proses Aktif</span><strong id="sumProcesses">-</strong></div>
+          </div>
+
+          <div class="tabs" id="auditTabs">
+            <button class="tab active" data-audit-tab="exclusions">Exclusion Defender <span class="tab-count" id="cntExclusions">0</span></button>
+            <button class="tab" data-audit-tab="startup">Startup & Registry <span class="tab-count" id="cntStartup">0</span></button>
+            <button class="tab" data-audit-tab="tasks">Tugas Terjadwal <span class="tab-count" id="cntTasks">0</span></button>
+            <button class="tab" data-audit-tab="processes">Proses Aktif <span class="tab-count" id="cntProcesses">0</span></button>
+          </div>
+
+          <div id="auditTableContainer" class="table-wrap">
+            <div class="empty-state">Klik <strong>Mulai Audit Sistem</strong> untuk memeriksa celah persistensi trojan di laptop Anda.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: FOLDER GUARD -->
+      <section class="view" id="view-guard">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h3>Pengaturan Proteksi Real-Time</h3>
+              <span class="badge safe" id="guardStateBadge">Aktif</span>
+            </div>
+
+            <div class="toggle-list">
+              <div class="toggle-row">
+                <div>
+                  <div class="toggle-title">Proteksi Real-Time Folder Guard</div>
+                  <div class="toggle-desc">Memindai file baru berisiko (.exe, .bat, .ps1, .vbs, .lnk, dll.) secara otomatis.</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="tglGuardEnabled" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="toggle-row">
+                <div>
+                  <div class="toggle-title">Auto-Karantina Ancaman Kritis</div>
+                  <div class="toggle-desc">Pindahkan ancaman berlevel <strong>Kritis</strong> langsung ke ruang karantina terenkripsi.</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="tglAutoQuarantine" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="toggle-row">
+                <div>
+                  <div class="toggle-title">Auto-Scan Flashdisk / USB</div>
+                  <div class="toggle-desc">Otomatis periksa direktori utama USB baru dari autorun.inf dan file eksekusi berbahaya.</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="tglUsbAutoScan" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Folder yang Dipantau</h3>
+              <button class="btn btn-primary btn-sm" id="btnAddGuardFolder">+ Tambah Folder</button>
+            </div>
+            <div id="watchedFoldersList" class="folder-list">
+              <div class="empty-inline">Memuat daftar folder...</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Log Aktivitas Real-Time</h3>
+            <span class="card-sub">Peristiwa terbaru dari Folder Guard dan Auto-Scan USB</span>
+          </div>
+          <div id="guardEventsList" class="activity-list">
+            <div class="empty-inline">Belum ada aktivitas real-time.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: KARANTINA -->
+      <section class="view" id="view-quarantine">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Ruang Karantina Aman</h3>
+              <p class="card-sub">File yang dikarantina dienkripsi menggunakan AES-256-GCM sehingga tidak dapat dieksekusi oleh sistem maupun malware.</p>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="btnRefreshQuarantine">Segarkan</button>
+          </div>
+          <div id="quarantineList" class="threat-list">
+            <div class="empty-state">Ruang karantina kosong. Tidak ada file yang diisolasi.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: RIWAYAT & PENGATURAN -->
+      <section class="view" id="view-settings">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h3>Pengaturan Aplikasi</h3>
+            </div>
+            <div class="toggle-list">
+              <div class="toggle-row">
+                <div>
+                  <div class="toggle-title">Jalankan Otomatis Saat Windows Menyala</div>
+                  <div class="toggle-desc">Memastikan Folder Guard aktif melindungi laptop setiap kali Anda login.</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="tglAutoStart" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+            <div class="settings-btn-row">
+              <button class="btn btn-secondary" id="btnSettingsOpenSecurity">Buka Windows Security</button>
+              <button class="btn btn-primary" id="btnSettingsSafeTest">Buat File Uji Deteksi Aman</button>
+            </div>
+            <p class="hint-text">
+              File uji deteksi aman berisi marker teks harmless (<code>MINIPUL-DEFENDER-SAFE-TEST-SIGNATURE-V1</code>) di folder Downloads untuk mencoba fungsi Folder Guard dan Karantina tanpa risiko virus.
+            </p>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Daftar Pengecualian (Whitelist)</h3>
+            </div>
+            <div id="whitelistList" class="folder-list">
+              <div class="empty-inline">Belum ada file yang dikecualikan.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Riwayat Pemindaian & Deteksi</h3>
+            <button class="btn btn-danger btn-sm" id="btnClearHistory">Bersihkan Riwayat</button>
+          </div>
+          <div id="historyList" class="activity-list tall">
+            <div class="empty-inline">Belum ada riwayat aktivitas.</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- Confirm Modal -->
+  <div id="confirmModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <h3 id="modalTitle">Konfirmasi</h3>
+      <p id="modalMessage">Apakah Anda yakin?</p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="modalCancel">Batal</button>
+        <button class="btn btn-danger" id="modalConfirm">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

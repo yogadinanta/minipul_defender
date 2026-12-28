@@ -1,0 +1,53 @@
+{
+  "name": "minipul-defender",
+  "productName": "Minipul Defender",
+  "version": "1.0.0",
+  "description": "Aplikasi Antivirus & Pembersih Trojan untuk Windows",
+  "author": "Minipul Security",
+  "main": "src/main/main.js",
+  "scripts": {
+    "build:icons": "node scripts/generate-icons.js",
+    "start": "node scripts/launch.js",
+    "test": "node tests/smoke.test.js",
+    "dist": "npm run build:icons && electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "com.minipul.defender",
+    "productName": "Minipul Defender",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "requestedExecutionLevel": "asInvoker"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Minipul Defender",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "artifactName": "Minipul-Defender-Setup-${version}.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

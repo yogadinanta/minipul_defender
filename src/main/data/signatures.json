@@ -1,0 +1,112 @@
+{
+  "version": "2026.12.28",
+  "safeTestMarker": "MINIPUL-DEFENDER-SAFE-TEST-SIGNATURE-V1",
+  "hashes": {
+    "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f": {
+      "name": "Test:EICAR/Standard-AV-Test",
+      "severity": "Tinggi",
+      "category": "File Uji Antivirus",
+      "description": "File uji standar EICAR untuk memverifikasi fungsi deteksi antivirus (tidak berbahaya)."
+    },
+    "44d88612fea8a8f36de82e1278abb02f": {
+      "name": "Test:EICAR/MD5-Legacy",
+      "severity": "Tinggi",
+      "category": "File Uji Antivirus",
+      "description": "Signature uji standar EICAR."
+    }
+  },
+  "riskyExtensions": [
+    ".exe", ".dll", ".bat", ".cmd", ".ps1", ".vbs", ".vbe",
+    ".js", ".jse", ".wsf", ".wsh", ".hta", ".scr", ".pif",
+    ".com", ".msi", ".lnk", ".jar", ".inf"
+  ],
+  "doubleExtensionDocTypes": [
+    ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
+    ".jpg", ".jpeg", ".png", ".gif", ".mp4", ".mp3", ".txt",
+    ".zip", ".rar", ".7z", ".csv"
+  ],
+  "scriptExtensions": [
+    ".ps1", ".psm1", ".bat", ".cmd", ".vbs", ".vbe",
+    ".js", ".jse", ".wsf", ".wsh", ".hta", ".inf", ".txt"
+  ],
+  "hacktoolNamePatterns": [
+    {
+      "pattern": "\\b(keygen|key[-_ ]?gen|crack|cracked|patcher|activator|kms[-_ ]?pico|kmspico|kmsauto|auto[-_ ]?kms|win[-_ ]?loader|loader[-_ ]?crack|serial[-_ ]?gen)\\b",
+      "name": "HackTool:Win32/Keygen-Or-Activator",
+      "severity": "Tinggi",
+      "description": "Nama file menyerupai alat crack/keygen/aktivator ilegal yang sering disisipi trojan."
+    },
+    {
+      "pattern": "(ravartar|posilod|redline[-_ ]?stealer|lumma[-_ ]?stealer|njrat|asyncrat|dcrat|remcos|darkcomet|xworm|nanocore)",
+      "name": "Trojan:Win32/Known-Malware-Pattern",
+      "severity": "Kritis",
+      "description": "Nama file cocok dengan pola trojan/stealer/RAT yang dikenal berbahaya."
+    }
+  ],
+  "scriptRules": [
+    {
+      "id": "ps_encoded",
+      "name": "Trojan:Script/PowerShell-Encoded",
+      "severity": "Kritis",
+      "regex": "(powershell|pwsh)(\\.exe)?[^\\r\\n]{0,120}(-(enc|encodedcommand|en)\\s+[A-Za-z0-9+/=]{16,}|frombase64string\\s*\\()",
+      "flags": "i",
+      "description": "Skrip menjalankan perintah PowerShell terenkode (Base64) untuk menyembunyikan aksi malware."
+    },
+    {
+      "id": "ps_download_cradle",
+      "name": "Trojan:Script/Download-And-Execute",
+      "severity": "Kritis",
+      "regex": "(iex|invoke-expression)[^\\r\\n]{0,160}(downloadstring|downloadfile|invoke-webrequest|\\biwr\\b|\\birm\\b|webclient|net\\.webclient)",
+      "flags": "i",
+      "description": "Skrip mengunduh dan langsung mengeksekusi kode jarak jauh dari internet."
+    },
+    {
+      "id": "defender_tamper",
+      "name": "Trojan:Script/Defender-Tampering",
+      "severity": "Kritis",
+      "regex": "(add-mppreference[^\\r\\n]{0,120}-(exclusionpath|exclusionextension|exclusionprocess)|set-mppreference[^\\r\\n]{0,120}-disablerealtimemonitoring\\s+(\\$true|1)|sc(\\.exe)?\\s+(stop|config)\\s+windefend|reg(\\.exe)?\\s+add[^\\r\\n]{0,120}windows\\s+defender[^\\r\\n]{0,80}disableantispyware)",
+      "flags": "i",
+      "description": "Skrip mencoba mematikan Windows Defender atau menambahkan pengecualian secara diam-diam."
+    },
+    {
+      "id": "certutil_download",
+      "name": "Trojan:Script/Certutil-Dropper",
+      "severity": "Tinggi",
+      "regex": "certutil(\\.exe)?[^\\r\\n]{0,80}-urlcache[^\\r\\n]{0,120}(http://|https://|-split|-f)",
+      "flags": "i",
+      "description": "Penggunaan certutil untuk mengunduh file berbahaya dari internet."
+    },
+    {
+      "id": "bitsadmin_dropper",
+      "name": "Trojan:Script/Bitsadmin-Dropper",
+      "severity": "Tinggi",
+      "regex": "bitsadmin(\\.exe)?[^\\r\\n]{0,80}/transfer[^\\r\\n]{0,160}(http://|https://)",
+      "flags": "i",
+      "description": "Penggunaan bitsadmin untuk mengunduh payload dari server eksternal."
+    },
+    {
+      "id": "mshta_remote",
+      "name": "Trojan:Script/Mshta-Remote",
+      "severity": "Kritis",
+      "regex": "mshta(\\.exe)?[^\\r\\n]{0,120}(https?://|javascript:|vbscript:)",
+      "flags": "i",
+      "description": "Eksekusi skrip jarak jauh melalui mshta.exe (teknik umum dropper trojan)."
+    },
+    {
+      "id": "persistence_dropper",
+      "name": "Trojan:Script/Stealth-Persistence",
+      "severity": "Tinggi",
+      "regex": "(reg(\\.exe)?\\s+add[^\\r\\n]{0,140}\\\\currentversion\\\\run|schtasks(\\.exe)?\\s+/create[^\\r\\n]{0,140}/sc\\s+(onlogon|onstart|minute))",
+      "flags": "i",
+      "description": "Skrip mencoba mendaftarkan diri ke Startup Windows atau Tugas Terjadwal otomatis."
+    },
+    {
+      "id": "usb_autorun",
+      "name": "Worm:USB/Autorun-Executable",
+      "severity": "Tinggi",
+      "regex": "(^|\\n)\\s*(open|shellexecute)\\s*=\\s*[^\\r\\n]+\\.(exe|bat|cmd|vbs|js|scr|ps1)",
+      "flags": "i",
+      "description": "File autorun.inf mencoba menjalankan file eksekusi secara otomatis saat USB terhubung."
+    }
+  ]
+}
