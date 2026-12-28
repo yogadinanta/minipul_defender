@@ -31,6 +31,12 @@ npm install
 npm start
 ```
 
+Untuk langsung membuka dalam mode **Administrator** dari terminal (direkomendasikan saat membersihkan trojan sistem):
+
+```powershell
+npm run start:admin
+```
+
 > **Tips:** Untuk membersihkan ancaman aktif Windows Defender, menghapus *exclusion*/startup sistem, atau menghentikan proses terproteksi, klik tombol **"Jalankan sebagai Admin"** di pojok kiri bawah aplikasi setelah terbuka.
 
 ---

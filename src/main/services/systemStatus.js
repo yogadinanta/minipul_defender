@@ -177,24 +177,34 @@ function openWindowsSecurity() {
   });
 }
 
+function quoteWindowsArg(arg) {
+  const s = String(arg ?? '');
+  if (!s) return '""';
+  if (!/[\s"&|<>^()]/.test(s)) return s;
+  return `"${s.replace(/"/g, '\\"')}"`;
+}
+
 async function relaunchAsAdmin(app) {
   const exePath = process.execPath;
-  // Jika masih dalam mode dev (electron .), teruskan argumen app path
-  const argsList = app.isPackaged ? [] : [app.getAppPath()];
+  const appPath = app.getAppPath();
+  // Jika masih dalam mode dev (electron .), teruskan appPath secara ter-quote
+  const rawArgs = app.isPackaged ? ['--elevated-relaunch'] : [appPath, '--elevated-relaunch'];
+  const argLine = rawArgs.map(quoteWindowsArg).join(' ');
+  const workDir = app.isPackaged ? path.dirname(exePath) : appPath;
+
   const env = {
     MP_ELEVATE_EXE: exePath,
-    MP_ELEVATE_ARGS: JSON.stringify(argsList)
+    MP_ELEVATE_ARGS: argLine,
+    MP_ELEVATE_CWD: workDir
   };
 
   const script = `
+    Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
     $exe = $env:MP_ELEVATE_EXE
-    $argArr = $env:MP_ELEVATE_ARGS | ConvertFrom-Json
+    $argLine = $env:MP_ELEVATE_ARGS
+    $cwd = $env:MP_ELEVATE_CWD
     try {
-      if ($argArr -and $argArr.Count -gt 0) {
-        Start-Process -FilePath $exe -ArgumentList $argArr -Verb RunAs -ErrorAction Stop
-      } else {
-        Start-Process -FilePath $exe -Verb RunAs -ErrorAction Stop
-      }
+      Start-Process -FilePath $exe -ArgumentList $argLine -WorkingDirectory $cwd -Verb RunAs -ErrorAction Stop | Out-Null
       Write-Output 'OK'
     } catch {
       Write-Error $_.Exception.Message
@@ -202,11 +212,18 @@ async function relaunchAsAdmin(app) {
     }
   `;
 
-  const res = await runPowerShell(script, { env, timeoutMs: 30000 });
+  const res = await runPowerShell(script, { env, timeoutMs: 60000 });
   if (res.ok && res.stdout.includes('OK')) {
     return { ok: true };
   }
-  return { ok: false, error: res.stderr || 'Permintaan Administrator dibatalkan oleh pengguna.' };
+  const errLower = (res.stderr || '').toLowerCase();
+  if (errLower.includes('canceled by the user') || errLower.includes('dibatalkan')) {
+    return { ok: false, error: 'Permintaan hak Administrator dibatalkan pada dialog UAC.' };
+  }
+  return {
+    ok: false,
+    error: res.stderr || 'Gagal meminta hak Administrator. Coba klik kanan ikon aplikasi lalu pilih "Run as administrator" atau jalankan "npm run start:admin".'
+  };
 }
 
 module.exports = {

@@ -183,12 +183,22 @@ function registerIpcHandlers() {
   ipcMain.handle('system:status', async () => systemStatus.getSystemStatus());
   ipcMain.handle('system:openSecurity', async () => systemStatus.openWindowsSecurity());
   ipcMain.handle('system:relaunchAdmin', async () => {
+    // Lepas single-instance lock terlebih dahulu agar proses Admin yang baru
+    // tidak kalah lock lalu langsung menutup diri.
+    app.releaseSingleInstanceLock();
     const res = await systemStatus.relaunchAsAdmin(app);
     if (res.ok) {
       app.isQuiting = true;
       autoProtect.stopScheduler();
       folderGuard.stop();
-      setTimeout(() => app.quit(), 300);
+      if (tray) {
+        try { tray.destroy(); } catch {}
+        tray = null;
+      }
+      setTimeout(() => app.exit(0), 150);
+    } else {
+      // Ambil kembali lock bila pengguna membatalkan dialog UAC
+      app.requestSingleInstanceLock();
     }
     return res;
   });
@@ -477,11 +487,14 @@ function registerIpcHandlers() {
   ipcMain.handle('history:clear', async () => storage.clearHistory());
 }
 
-// Single-instance lock
-const gotLock = app.requestSingleInstanceLock();
-if (!gotLock) {
-  app.quit();
-} else {
+// Single-instance lock (dengan retry singkat saat proses baru menggantikan proses non-admin)
+const isElevatedRelaunch = process.argv.includes('--elevated-relaunch');
+
+function acquireLockSync() {
+  return app.requestSingleInstanceLock();
+}
+
+function startAppInstance() {
   app.on('second-instance', () => {
     ensureMainWindowVisible();
   });
@@ -505,4 +518,23 @@ if (!gotLock) {
   app.on('window-all-closed', () => {
     // Tetap hidup di system tray kecuali pengguna memilih Keluar
   });
+}
+
+if (acquireLockSync()) {
+  startAppInstance();
+} else if (isElevatedRelaunch) {
+  let attempts = 0;
+  const maxAttempts = 10;
+  const retryTimer = setInterval(() => {
+    attempts += 1;
+    if (acquireLockSync()) {
+      clearInterval(retryTimer);
+      startAppInstance();
+    } else if (attempts >= maxAttempts) {
+      clearInterval(retryTimer);
+      app.quit();
+    }
+  }, 200);
+} else {
+  app.quit();
 }

@@ -8,6 +8,7 @@
   "scripts": {
     "build:icons": "node scripts/generate-icons.js",
     "start": "node scripts/launch.js",
+    "start:admin": "node scripts/launch-admin.js",
     "test": "node tests/smoke.test.js",
     "dist": "npm run build:icons && electron-builder --win nsis"
   },
